@@ -189,7 +189,10 @@ def named_in(tex: str) -> list[tuple[str, str, str]]:
             continue
         seen.add(command)
         found.append((f"\\{command}", *table[command]))
-    return found
+    # A layer or an activation a network formula names in upright letters: \mathrm{FFN}, \mathrm{SiLU}.
+    from eqlens.arch import named
+
+    return found + named(tex)
 
 
 def notation_in(tex: str) -> list[tuple[str, str, str, str]]:

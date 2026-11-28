@@ -54,7 +54,9 @@ TOOLS = [
             "Draw one TeX formula as a PNG, an SVG, or an HTML fragment, with each symbol colored, a ledger that says "
             "how each is read, and what each means. Returns the file's path, and the picture itself for a PNG. "
             "Give define items for the symbols a reader needs explained: 'KEY=meaning', the key being the TeX as "
-            "written in the formula, the meaning plain words under 60 characters."
+            "written in the formula, the meaning plain words under 60 characters. "
+            "For a formula from a network's architecture give op items too: in html the card under FFN, Norm, a gate, "
+            "or \\odot then draws what the operator does."
         ),
         "inputSchema": {
             "type": "object",
@@ -67,6 +69,7 @@ TOOLS = [
                 "tier": {**_STRINGS, "description": "'KEY=formula' items: what a symbol is made of."},
                 "constant": {**_STRINGS, "description": "Constants from the built-in table: c, G, h, hbar, k_B, R, ..."},
                 "notes": {**_STRINGS, "description": "One to four short lines of fine print."},
+                "op": {**_STRINGS, "description": "'KEY=KIND' items for a formula from a network's architecture: what kind of operator a symbol is. '\\mathrm{FFN}=swiglu 5376>14336>5376' (or gelu, relu, silu with widths), '\\mathrm{Norm}=rmsnorm' or layernorm, 'g=gate', 's=scale' (used as 1 + s), 'b=shift'. The ledger says it in words; in html the card under the symbol draws it."},
                 "link": {**_STRINGS, "description": "html only: 'KEY=URL words to show' items. A link in that symbol's card, to a video or a page the user gave."},
                 "path": {"type": "string", "description": "Where to write the file. Default: a temporary folder."},
             },
@@ -245,6 +248,7 @@ def render_tool(args: dict) -> dict:
         constant=_strings(args, "constant"),
         notes=_strings(args, "notes"),
         link=_strings(args, "link"),
+        op=_strings(args, "op"),
     )
     path = args.get("path")
     if path:

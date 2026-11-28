@@ -20,6 +20,11 @@ has a ledger row: the curve of that function alone, over the values that what
 is inside it really takes in this formula. So the card for exp in a bell curve
 shows that its inside never rises above 0 and its result stays between 0 and 1.
 
+An operator of a neural network gets the picture that shows what it does: a
+feed-forward net its blocks with the widths to scale, an activation its curve,
+a norm and a gate an example vector in bars before and after, an elementwise
+product its entries one by one. ``eqlens.arch`` says which and why.
+
 A card can carry a link to somewhere that explains the symbol further.
 
 ``cards`` makes the data, one item per ledger row. ``STYLE`` and ``SCRIPT`` go
@@ -34,6 +39,7 @@ import re
 from collections.abc import Sequence
 from urllib.parse import urlsplit
 
+from eqlens.arch import attach, word
 from eqlens.engine import FormulaError
 from eqlens.legend import Symbol, _shape, plain
 
@@ -63,6 +69,7 @@ def cards(
     solve: str | None = None,
     plot: bool = True,
     link: Sequence[str] = (),
+    op: Sequence[str] = (),
 ) -> list[dict]:
     """One card per row, in row order: ``g`` the symbol, ``t`` its title, ``n`` its note, ``c`` its color.
 
@@ -79,12 +86,18 @@ def cards(
     first, and ``bx``, where the other bars' symbols stand. ``link`` items are
     ``"KEY=URL words to show"``: that symbol's card gets ``m``, the address and
     the words.
+
+    ``op`` items are ``"KEY=KIND"``: what kind of network operator a symbol is,
+    as ``eqlens.arch`` reads them. Its card gets ``op``, the picture to draw, and
+    the same ``lo``, ``hi``, ``at``, and ``ys`` a curve has, for the line of
+    numbers under it. An operator the formula names itself, such as
+    ``\\mathrm{SiLU}`` or ``\\odot``, needs no item.
     """
     found = []
     for row in rows:
         glyph = plain(f"${row.key}$")
         name = plain(row.name) if row.name else ""
-        if len(glyph) > _LONG or "frac" in glyph or "sqrt" in glyph:
+        if (len(glyph) > _LONG and not word(row.key)) or "frac" in glyph or "sqrt" in glyph:
             # A whole power or fraction as one row: its plain text reads badly, and its parts have cards of their own.
             found.append({"g": "", "t": "", "n": plain(row.hint) if row.defined else "", "c": row.color or ""})
             continue
@@ -93,6 +106,8 @@ def cards(
     _links(rows, found, link)
     if not plot:
         return found
+    # A layer's picture needs no working out, so it is there even when the formula cannot be read as arithmetic.
+    attach(rows, found, op)
     # Imported here: the bench imports the renderer, and the renderer imports this.
     from eqlens.bench.spec import build, curve, work_out
 
@@ -114,6 +129,8 @@ def cards(
         if index is None:
             continue
         card = found[index]
+        if "op" in card:
+            continue
         card["u"] = entry["unit"]
         if entry["role"] == "constant":
             card["v"] = entry["value"]
@@ -395,8 +412,62 @@ function plot(p,c){var svg=p.querySelector('svg'),read=p.querySelector('.eqlens-
   read.textContent=c.v!=null?c.g+' = '+num(c.v)+unit(c.u):c.now!=null?c.g+' = '+num(c.now)+unit(c.u)+' as it stands':'';
   read.style.display=read.textContent?'':'none';return}
  svg.style.display='';read.style.display='';
- var ys=c.ys,n=ys.length-1,s=span(ys),lo=s[0],hi=s[1],ink=c.c||'currentColor',put;
- if(c.bs){
+ var ys=c.ys,n=ys.length-1,s=span(ys),lo=s[0],hi=s[1],ink=c.c||'currentColor',put,o=c.op||{},HH=o.k==='ffn'?(o.two?150:130):H;
+ svg.setAttribute('viewBox','0 0 '+W+' '+HH);read.style.minHeight=o.k==='ffn'?'2.8em':'';
+ if(o.k==='ffn'){
+  // A feed-forward net: its blocks left to right, each as tall as it is wide in numbers. One stage is lit at a time.
+  var w=o.w,sc=(o.two?56:100)/Math.max(w[0],w[1],w[2]),cy=o.two?70:62,hin=w[0]*sc,hh=w[1]*sc,G=[];
+  function grp(){var g=el('g',{});svg.appendChild(g);G.push(g);return g}
+  function col(g,x,yc,m){var h=Math.max(2,m*sc);g.appendChild(el('rect',{x:x,y:yc-h/2,width:12,height:h,rx:2,fill:ink}))}
+  function fan(g,x1,y1,h1,x2,y2,h2,t){h1=Math.max(2,h1);h2=Math.max(2,h2);
+   g.appendChild(el('path',{d:'M'+x1+' '+(y1-h1/2)+'L'+x2+' '+(y2-h2/2)+'V'+(y2+h2/2)+'L'+x1+' '+(y1+h1/2)+'Z',fill:'currentColor','fill-opacity':.14}));
+   g.appendChild(el('text',{x:(x1+x2)/2,y:(y1+y2)/2+3.5,'text-anchor':'middle'},t))}
+  function lab(g,x,t){g.appendChild(el('text',{x:x,y:HH-4,'text-anchor':'middle'},t))}
+  function wire(g,x1,y1,x2,y2){g.appendChild(el('line',{x1:x1,y1:y1,x2:x2,y2:y2,stroke:'currentColor','stroke-opacity':.5}))}
+  var g1=grp(),g2=grp(),g3=grp(),g4=grp(),lanes=o.two?[cy-hh/2-4,cy+hh/2+4]:[cy],by=lanes[0];
+  col(g1,20,cy,w[0]);lab(g1,26,w[0]);
+  lanes.forEach(function(yc,j){fan(g2,32,cy,hin,84,yc,hh,o.two?(j?'W₃':'W₁'):'W₁');col(g2,84,yc,w[1])});
+  lab(g2,90,o.two?w[1]+' × 2':w[1]);
+  // The activation: a small box with its own curve in it.
+  wire(g3,96,by,114,by);g3.appendChild(el('rect',{x:114,y:by-16,width:36,height:32,rx:4,fill:'none',stroke:'currentColor','stroke-opacity':.5}));
+  var cv=o.cv,c0=Math.min.apply(null,cv),c1=Math.max.apply(null,cv),pts=cv.map(function(y,i){
+   return (118+28*i/(cv.length-1)).toFixed(1)+','+(by+11-22*(y-c0)/((c1-c0)||1)).toFixed(1)}).join(' ');
+  g3.appendChild(el('polyline',{points:pts,fill:'none',stroke:ink,'stroke-width':1.8,'stroke-linejoin':'round','stroke-linecap':'round'}));
+  g3.appendChild(el('text',{x:132,y:by+27,'text-anchor':'middle'},o.act));
+  if(o.two){wire(g3,150,by,174,cy-5);wire(g3,96,lanes[1],174,cy+5);
+   g3.appendChild(el('circle',{cx:180,cy:cy,r:7.5,fill:'none',stroke:'currentColor','stroke-opacity':.7}));
+   g3.appendChild(el('circle',{cx:180,cy:cy,r:1.8,fill:'currentColor'}));wire(g3,187.5,cy,200,cy)}
+  else wire(g3,150,cy,200,cy);
+  col(g3,200,cy,w[1]);lab(g3,206,w[1]);
+  fan(g4,212,cy,hh,264,cy,w[2]*sc,o.two?'W₂':'W₂');col(g4,264,cy,w[2]);lab(g4,270,w[2]);
+  put=function(u){var k=Math.round(u*n);G.forEach(function(g,j){g.setAttribute('opacity',still||j===k?1:.36)});read.textContent=still?o.say.join(' '):o.say[k]}}
+ else if(o.k==='vec'){
+  // An example vector going in and coming out, as bars about a zero line. The symbol's value moves; the bars follow.
+  var K=o.a[0].length,half=(H-B-T)/2,mid=T+half,gap=28,gw=(W-L-R-gap)/2,bw=gw/K,rects=[[],[]];
+  [0,1].forEach(function(side){var x0=L+side*(gw+gap);
+   svg.appendChild(el('line',{x1:x0,x2:x0+gw,y1:mid,y2:mid,stroke:'currentColor','stroke-opacity':.3}));
+   svg.appendChild(el('text',{x:x0+gw/2,y:H-4,'text-anchor':'middle'},side?o.lb:o.la));
+   for(var k=0;k<K;k++){var r=el('rect',{x:x0+bw*k+1.5,width:bw-3,rx:2,fill:side?ink:'currentColor','fill-opacity':side?1:.4});
+    svg.appendChild(r);rects[side].push(r)}});
+  svg.appendChild(el('text',{x:W/2,y:mid+4,'text-anchor':'middle'},'→'));
+  put=function(u){var q=u*n,i=Math.min(n-1,Math.floor(q)),f=q-i,x=c.lo+(c.hi-c.lo)*u,y=ys[i]+(ys[i+1]-ys[i])*f;
+   if(Math.abs(x)<1e-9)x=0;if(Math.abs(y)<1e-9)y=0;
+   [o.a,o.b].forEach(function(rows,side){for(var k=0;k<K;k++){var v=rows[i][k]+(rows[i+1][k]-rows[i][k])*f,h=Math.abs(v)/o.m*half;
+    rects[side][k].setAttribute('y',v>=0?mid-h:mid);rects[side][k].setAttribute('height',Math.max(.6,h))}});
+   read.textContent=(c.ax||c.g)+' = '+num(x)+'  →  '+c.out+' = '+num(y)}}
+ else if(o.k==='odot'){
+  // An elementwise product: one side, the other, and the product, with one entry lit at a time.
+  var K=o.a.length,half=(H-B-T)/2,mid=T+half,gap=22,gw=(W-L-R-2*gap)/3,bw=gw/K,cols=[];
+  [o.a,o.b,o.p].forEach(function(vals,side){var x0=L+side*(gw+gap);
+   svg.appendChild(el('line',{x1:x0,x2:x0+gw,y1:mid,y2:mid,stroke:'currentColor','stroke-opacity':.3}));
+   svg.appendChild(el('text',{x:x0+gw/2,y:H-4,'text-anchor':'middle'},[o.la,o.lb,o.lp][side]));
+   if(side)svg.appendChild(el('text',{x:x0-gap/2,y:mid+4,'text-anchor':'middle'},side===1?'×':'='));
+   vals.forEach(function(v,k){var h=Math.abs(v)/o.m*half,r=el('rect',{x:x0+bw*k+1.5,y:v>=0?mid-h:mid,width:bw-3,height:Math.max(.6,h),rx:2,
+     fill:side===2?ink:'currentColor'});svg.appendChild(r);(cols[k]=cols[k]||[]).push(r)})});
+  put=function(u){var k=Math.round(u*n);cols.forEach(function(rs,j){rs.forEach(function(r,side){
+    r.setAttribute('fill-opacity',j===k?1:(side===2?.3:.2))})});
+   read.textContent='Entry '+(k+1)+' of '+K+': '+num(o.a[k])+' × '+num(o.b[k])+' = '+num(o.p[k])}}
+ else if(c.bs){
   // A share of a whole: one bar for this part and one for each of the others. They always come to 1.
   var K=c.bs[0].length,gw=(W-L-R)/K,bw=Math.min(68,gw*.72),base=H-B+4,top=T+12,bars=[],pct=[],mine;
   svg.appendChild(el('line',{x1:L,x2:W-R,y1:base,y2:base,stroke:'currentColor','stroke-opacity':.22}));
@@ -432,7 +503,7 @@ function plot(p,c){var svg=p.querySelector('svg'),read=p.querySelector('.eqlens-
  if(still){put(home);return}
  // Start where the symbol stands, then travel the range and back.
  var t0=performance.now(),ph=Math.acos(1-2*home);
- (function step(now){put(.5-.5*Math.cos(ph+(now-t0)/(c.st?Math.max(5200,n*900):5200)*2*Math.PI));raf=requestAnimationFrame(step)})(t0)}
+ (function step(now){put(.5-.5*Math.cos(ph+(now-t0)/(c.st?Math.max(5200,n*(c.op?2600:900)):5200)*2*Math.PI));raf=requestAnimationFrame(step)})(t0)}
 function light(f,i){f.querySelectorAll('svg').forEach(function(s){if(!s.closest('.eqlens-pop'))s.classList.toggle('eqlens-lit',i>=0)});
  f.querySelectorAll('.eqlens-on').forEach(function(e){e.classList.remove('eqlens-on')});
  if(i>=0)f.querySelectorAll('g.s'+i).forEach(function(e){e.classList.add('eqlens-on')})}

@@ -107,6 +107,31 @@ eqlens --brief --define 'z_i=the raw score for class i' --set 'z_i=1:-2:4' --set
 
 `\exp` and `\ln` are named in the ledger with `--legend`, each with a tip on how to think of it: each 1 added inside `exp` multiplies the result by about 2.718. Their cards draw the function alone, over the values that what is inside it really takes in this formula. In a bell curve the inside of `exp` never rises above 0, so the card shows a curve that climbs to 1 and no higher. `e` to a power gets the same card when `e` has a row (`--define "e=Euler's number"`).
 
+#### The operators of a network
+
+A formula from a model's architecture names layers, not arithmetic: there is no curve of "the result". Each operator gets the one picture that shows what it does.
+
+| Operator | Its card draws | Why |
+|---|---|---|
+| A feed-forward net | Its blocks left to right, each as tall as it is wide in numbers, lit one stage at a time | `FFN` hides its shape, so the shape is the picture. SwiGLU is drawn as it is built: two copies widened, SiLU on one, the two multiplied, a third matrix to finish |
+| SiLU, GELU, ReLU, sigmoid, tanh | The function's curve | It is a function of one number, as `exp` is |
+| RMSNorm, LayerNorm | An example vector in bars, going in and coming out | What goes in grows and shrinks; what comes out stays the same size |
+| `\odot` | One side, the other, and the product, lit entry by entry | "Matching entries" is the whole idea |
+| A gate, a scale, a shift | The same bars, as the symbol crosses its range | At 0 a scale and a shift change nothing: where a zero-init layer starts |
+
+`\mathrm{SiLU}`, `\mathrm{GELU}`, `\mathrm{ReLU}`, `\mathrm{RMSNorm}`, `\mathrm{LayerNorm}`, and `\odot` say what they are, so `--legend` or `--brief` is enough. `\mathrm{FFN}`, `\mathrm{MLP}`, and `\mathrm{Norm}` do not say which kind or how wide: they get words, and eqlens does not guess a picture. `--op 'KEY=KIND'` says the rest:
+
+```bash
+eqlens --brief -o ffn.html \
+  --op '\mathrm{FFN}=swiglu 5376>14336>5376' --op '\mathrm{Norm}=rmsnorm' \
+  --op 'g_f=gate' --op 's_f=scale' --op 'b_f=shift' \
+  'h \leftarrow h + g_f \odot \mathrm{FFN}\left(\mathrm{Norm}(h \odot (1 + W_s e) + W_b e)\,(1 + s_f) + b_f\right)'
+```
+
+The kinds are `swiglu`, `silu`, `gelu`, `relu`, `sigmoid`, `tanh`, `rmsnorm`, `layernorm`, `gate`, `scale` (used as `1 + scale`), and `shift`. Widths after an activation make it a feed-forward net that uses it: `--op '\mathrm{MLP}=gelu 768>3072>768'`. An `--op` also writes the symbol's meaning in the ledger, so the PNG and SVG say "A SwiGLU feed-forward net: 5376 numbers in, 14336 inside, 5376 out." A `--define` of your own for the same symbol wins, and the picture stays. The vectors in the bars are examples, fixed and labelled so. `--no-plot` leaves these pictures out with the rest.
+
+On a bench, `\mathrm{SiLU}` and `\mathrm{ReLU}` are read as written, since each is arithmetic on one number. A layer is refused, with the reason: it takes a whole vector and gives a whole vector, so there is no one number to plot.
+
 `--link 'KEY=URL words'` puts a link at the foot of that symbol's card, to a video or a page that explains it. The words after the URL are what the link says; without them it says the site's name. The symbol needs a ledger row, so give it a `--define`. Click or tap the symbol to pin its card, then follow the link.
 
 `--no-plot` keeps the words and leaves the plot out: use it for a formula of matrices or tensors, which reads as arithmetic but is not a curve. `--no-pop` leaves the cards out. The card's colors follow `--eq-pop-bg`, `--eq-pop-line`, `--eq-fg`, and `--eq-dim` if the page sets them.
@@ -178,9 +203,9 @@ Nothing is drawn unless you also give `-o`.
 eqlens --bench gas.html --solve T --constant R 'PV=nRT'
 ```
 
-**What is read as written.** Arithmetic, powers, fractions, roots, `\exp`, `\ln`, `\log_{10}`, the trigonometric and hyperbolic functions, and absolute values. `a/bc` is a over bc, as it is in print. `f(x)=...` gives `f` and puts `x` along the bottom of the plot. When neither side is one symbol, as in `PV=nRT`, the formula is solved for the first symbol that can be got alone; `--solve KEY` picks another, and also turns a formula round (`\lambda=h/p` for `p`). Roots and logs take the principal value.
+**What is read as written.** Arithmetic, powers, fractions, roots, `\exp`, `\ln`, `\log_{10}`, `\mathrm{SiLU}`, `\mathrm{ReLU}`, the trigonometric and hyperbolic functions, and absolute values. `a/bc` is a over bc, as it is in print. `f(x)=...` gives `f` and puts `x` along the bottom of the plot. When neither side is one symbol, as in `PV=nRT`, the formula is solved for the first symbol that can be got alone; `--solve KEY` picks another, and also turns a formula round (`\lambda=h/p` for `p`). Roots and logs take the principal value.
 
-**What is not.** A derivative, an integral, a sum, a matrix, a bra-ket, an inequality, or a function the formula does not define. Two things that could be read two ways are refused too: a bare `\log` (write `\ln` or `\log_{10}`), and an `i`, which may be the imaginary unit (`--set 'i=2:1:5'` says it is a number). eqlens says which, exits 1, and writes nothing. Give one case with `--expr`:
+**What is not.** A derivative, an integral, a sum, a matrix, a network layer such as `\mathrm{FFN}`, a bra-ket, an inequality, or a function the formula does not define. Two things that could be read two ways are refused too: a bare `\log` (write `\ln` or `\log_{10}`), and an `i`, which may be the imaginary unit (`--set 'i=2:1:5'` says it is a number). eqlens says which, exits 1, and writes nothing. Give one case with `--expr`:
 
 ```bash
 eqlens --bench box.html \
@@ -348,6 +373,7 @@ Each SVG scopes its own ids and styles, so many can share a page.
 | `-o file` | Write a file, print its absolute path, and do not display it. `.png` writes a PNG, `.html` a fragment with buttons, anything else an SVG |
 | `--format svg\|png\|html` | Choose the format whatever the file is called. `html` adds the Copy and Expand buttons and a card under each symbol |
 | `--no-pop` | `html` only: leave out the card that opens under a symbol |
+| `--op 'KEY=KIND'` | What kind of network operator a symbol is: `'\mathrm{FFN}=swiglu 5376>14336>5376'`, `'g=gate'`. The ledger says it, and in `html` its card draws it |
 | `--link 'KEY=URL words'` | `html` only: a link in that symbol's card, to a video or a page that explains it |
 | `--font sans\|serif\|stix\|cm` | Typeface. `stix` and `cm` look like a printed paper |
 | `--local` | Render in this process |
@@ -357,7 +383,7 @@ Each SVG scopes its own ids and styles, so many can share a page.
 
 `eqlensd` is optional. It serves `/svg`, `/png`, and `/html` on `http://127.0.0.1:8765`. When it is running, `eqlens` uses it.
 
-One formula per call. matplotlib mathtext: fractions, roots, integrals, sums, subscripts, superscripts, accents, `\mathrm`, `\mathbb`, `\mathcal`, `\text`, and Greek commands. No `\begin{...}` environments, no preamble, no `\color`, no TikZ. [`tests/equations.py`](tests/equations.py) lists some fifty formulas from physics, quantum physics, and machine learning that are drawn in the tests.
+One formula per call. matplotlib mathtext: fractions, roots, integrals, sums, subscripts, superscripts, accents, `\mathrm`, `\mathbb`, `\mathcal`, `\text`, and Greek commands. `\big(` and its kin are drawn as plain brackets: use `\left(` and `\right)` for ones that grow. No `\begin{...}` environments, no preamble, no `\color`, no TikZ. [`tests/equations.py`](tests/equations.py) lists some fifty formulas from physics, quantum physics, and machine learning that are drawn in the tests.
 
 ## From Python
 

@@ -12,6 +12,7 @@ mathtext reports it. A ``Scene`` has its origin at the top left with y down.
 from __future__ import annotations
 
 import io
+import re
 import threading
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -117,8 +118,14 @@ class Scene:
     groups: list[Group] = field(default_factory=list)
 
 
+# \big( and its kin only ask for a taller bracket. mathtext does not know them, so the bracket is drawn plain.
+_SIZED = re.compile(r"\\(?:big|Big|bigg|Bigg)[lrm]?(?![A-Za-z])")
+
+
 def layout(text: str, size: float, font: str = "sans") -> Run:
     """Typeset ``text``. Math goes between ``$`` signs; the rest is plain words."""
+    if "ig" in text:
+        text = _SIZED.sub("", text)
     math, family = FONTS[font]
     prop = FontProperties(family=family, size=size, math_fontfamily=math)
     with LOCK:

@@ -350,6 +350,14 @@ class _Tex:
                 inner.append(self.peek(at))
                 at += 1
             names = {_show(kind, text) for kind, text in inner if (kind, text) != ("chr", ",")}
+            if name and key == base:
+                from eqlens.arch import refusal, scalar
+
+                # An activation that is arithmetic on one number is worked out. A layer is not: say why.
+                if scalar(key):
+                    return scalar(key)(self.atom())
+                if refusal(key):
+                    raise Unreadable(refusal(key))
             if name or (self.args and names and names <= self.args):
                 raise Unreadable(f"{key} is a function this formula uses and does not define")
         return ("sym", key)

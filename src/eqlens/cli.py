@@ -145,6 +145,17 @@ def main(argv: list[str] | None = None) -> int:
         "after the URL are what the link says; without them it says the site's name. The symbol needs a ledger row",
     )
     parser.add_argument(
+        "--op",
+        action="append",
+        default=[],
+        metavar="KEY=KIND [WIDTHS]",
+        help="what kind of network operator a symbol is, for example '\\mathrm{FFN}=swiglu 5376>14336>5376', "
+        "'\\mathrm{Norm}=rmsnorm', or 'g=gate'. The ledger says it in words, and in html the card under the symbol "
+        "draws it: a feed-forward net as blocks with the widths to scale, a norm or a gate as bars. Kinds: swiglu, "
+        "silu, gelu, relu, sigmoid, tanh (with widths, a feed-forward net that uses it), rmsnorm, layernorm, gate, "
+        "scale, shift",
+    )
+    parser.add_argument(
         "--no-pop",
         action="store_true",
         help="html only: leave out the card that opens under a symbol when it is pointed at. The card says what the "
@@ -227,6 +238,14 @@ def main(argv: list[str] | None = None) -> int:
         print(read(tex))
         return 0
     named = list(args.constant)
+    try:
+        # An operator's words go where a define goes, so the dots, a comment, and a bench say them too.
+        from eqlens.arch import defines as operator_defines
+
+        args.define = operator_defines(args.op) + args.define
+    except FormulaError as exc:
+        print(f"eqlens: {exc}", file=sys.stderr)
+        return 1
 
     mode = args.display
     if args.output:
@@ -441,8 +460,11 @@ def _render(tex: str, fmt: str, args) -> bytes:
     }
     if fmt == "html":
         # The daemon does not take these, so a drawing that needs them is made here.
-        extra = {"pop": False if args.no_pop else "words" if args.no_plot else True, "sets": args.set, "expr": args.expr, "solve": args.solve, "link": args.link}
-        if args.no_pop or args.no_plot or args.set or args.expr or args.solve or args.link:
+        extra = {
+            "pop": False if args.no_pop else "words" if args.no_plot else True, "sets": args.set, "expr": args.expr,
+            "solve": args.solve, "link": args.link, "op": args.op,
+        }
+        if args.no_pop or args.no_plot or args.set or args.expr or args.solve or args.link or args.op:
             return render(tex, fmt, **options, **extra)
     if not args.local and args.url and _healthy(args.url):
         data = _fetch(args.url, tex, fmt, options)

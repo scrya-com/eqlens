@@ -17,6 +17,7 @@ import json
 import re
 from collections.abc import Sequence
 
+from eqlens.arch import defines as operator_defines
 from eqlens.constants import defines as constant_defines
 from eqlens.credit import LOGO_PNG_BASE64, SIZE, URL
 from eqlens.engine import FONTS, FormulaError, Group, Run, Scene, box, has_ink, layout, parses, place, to_png, to_svg
@@ -99,6 +100,7 @@ def render(
     expr: str | None = None,
     solve: str | None = None,
     link: Sequence[str] = (),
+    op: Sequence[str] = (),
     _disclose: str | None = None,
 ) -> bytes:
     """Draw ``tex`` as ``svg``, ``png``, ``html``, or ``glsl`` bytes.
@@ -135,7 +137,11 @@ def render(
     matrices or tensors.
     ``sets``, ``expr``, and ``solve`` are for that plot and mean what they mean
     to a bench: a number and a range for a symbol, one case of a formula that
-    cannot be read as written, and the symbol to solve for. ``font`` is one of ``sans``, ``serif``,
+    cannot be read as written, and the symbol to solve for. ``op`` is
+    ``"KEY=KIND"`` items that say what kind of network operator a symbol is, such
+    as ``"\\mathrm{FFN}=swiglu 5376>14336>5376"`` or ``"g=gate"``: every output
+    says it in words in the ledger, and in ``html`` its card draws it
+    (``eqlens.arch`` lists the kinds). ``font`` is one of ``sans``, ``serif``,
     ``stix``, ``cm``. ``dpi`` only matters for PNG.
     """
     if fmt not in ("svg", "png", "html", "glsl"):
@@ -153,7 +159,8 @@ def render(
     notes = [note.strip() for note in notes if note and note.strip()]
     # A constant is a define the library writes; one of the caller's own for the same symbol is read later and wins.
     own = [item for item in define if item and item.strip()]
-    define = constant_defines(constant) + own
+    op = [item for item in op if item and item.strip()]
+    define = constant_defines(constant) + operator_defines(op) + own
     shared = [item for item in shared if item and item.strip()]
 
     tier = [item for item in tier if item and item.strip()]
@@ -179,7 +186,7 @@ def render(
             )
             pops = embed(cards(
                 text[1:-1].strip(), rows, define=own, tier=tier, constant=constant, shared=shared,
-                sets=sets, expr=expr, solve=solve, plot=pop != "words", link=link,
+                sets=sets, expr=expr, solve=solve, plot=pop != "words", link=link, op=op,
             ))
         return _html(text[1:-1].strip(), shut, wide, pops).encode("utf-8")
 

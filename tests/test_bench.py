@@ -301,6 +301,20 @@ class SpecTests(unittest.TestCase):
             build(TEX["schrodinger"])
         self.assertIn("derivative", str(caught.exception))
 
+    def test_a_layer_is_refused_and_an_activation_is_worked_out(self):
+        with self.assertRaises(Unreadable) as caught:
+            build(r"y = \mathrm{FFN}(x)")
+        self.assertIn("a layer of a network", str(caught.exception))
+        with self.assertRaises(Unreadable) as caught:
+            build(r"y = \mathrm{GELU}(x)")
+        self.assertIn("error function", str(caught.exception))
+        # SiLU and ReLU are arithmetic on one number, so they are read as written.
+        spec = build(r"y = \mathrm{SiLU}(x)", sets=["x=2:-5:5"])
+        self.assertEqual(spec["expr"], "x/(1+exp(-x))")
+        self.assertAlmostEqual(work_out(spec), 2 / (1 + math.exp(-2)))
+        self.assertIn(b"Math.exp", data(spec, "page"))
+        self.assertEqual(work_out(build(r"y = \mathrm{ReLU}(x)", sets=["x=-3:-5:5"])), 0.0)
+
     def test_a_special_case_is_marked_as_one(self):
         spec = build(
             TEX["stationary schrodinger"],

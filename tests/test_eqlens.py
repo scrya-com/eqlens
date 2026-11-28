@@ -1067,6 +1067,145 @@ class PopTests(unittest.TestCase):
                 os.remove(path)
 
 
+class ArchTests(unittest.TestCase):
+    """The operators of a network: each gets the picture that shows what it does."""
+
+    STEP = r"h \leftarrow h + g_f \odot \mathrm{FFN}\left(\mathrm{Norm}(h \odot (1 + W_s e) + W_b e)\,(1 + s_f) + b_f\right)"
+    OPS = [r"\mathrm{FFN}=swiglu 5376>14336>5376", r"\mathrm{Norm}=rmsnorm", "g_f=gate", "s_f=scale", "b_f=shift"]
+
+    def cards(self, page):
+        found = re.search(r'<script type="application/json" class="eqlens-pops">(.*?)</script>', page, re.S)
+        return {card["g"]: card for card in json.loads(found.group(1))}
+
+    def test_a_feed_forward_net_is_drawn_as_blocks_with_its_widths(self):
+        cards = self.cards(render_html(self.STEP, brief=True, op=self.OPS))
+        net = cards["FFN"]
+        self.assertEqual(net["t"], "feed-forward net")
+        self.assertEqual(net["n"], "A SwiGLU feed-forward net: 5376 numbers in, 14336 inside, 5376 out.")
+        self.assertEqual(net["op"]["k"], "ffn")
+        self.assertEqual(net["op"]["w"], [5376, 14336, 5376])
+        self.assertTrue(net["op"]["two"])
+        # Three matrices, each 5376 by 14336.
+        self.assertEqual(net["op"]["n"], 3 * 5376 * 14336)
+        self.assertEqual(len(net["op"]["say"]), len(net["ys"]))
+        self.assertIn("231 million", net["op"]["say"][-1])
+        # The curve in the SiLU box is SiLU: 0 at 0, a dip below it, and nearly the line y = x on the right.
+        curve = net["op"]["cv"]
+        self.assertEqual(curve[8], 0.0)
+        self.assertLess(min(curve), -0.2)
+        self.assertAlmostEqual(curve[-1], 3.928, places=3)
+
+        plain_net = self.cards(render_html(r"y=\mathrm{MLP}(x)", op=[r"\mathrm{MLP}=gelu 768>3072>768"]))["MLP"]
+        self.assertFalse(plain_net["op"]["two"])
+        self.assertEqual((plain_net["op"]["act"], plain_net["op"]["n"]), ("GELU", 2 * 768 * 3072))
+
+    def test_a_norm_is_bars_that_come_out_the_same_size_whatever_goes_in(self):
+        norm = self.cards(render_html(self.STEP, brief=True, op=self.OPS))["Norm"]
+        self.assertEqual(norm["op"]["k"], "vec")
+        self.assertEqual((norm["ax"], norm["out"]), ("RMS going in", "RMS coming out"))
+        self.assertTrue(all(abs(y - 1) < 1e-3 for y in norm["ys"]))
+        rms = lambda values: (sum(v * v for v in values) / len(values)) ** 0.5  # noqa: E731
+        self.assertAlmostEqual(rms(norm["op"]["a"][0]), norm["lo"], places=2)
+        self.assertAlmostEqual(rms(norm["op"]["a"][-1]), norm["hi"], places=2)
+        self.assertEqual(norm["op"]["b"][0], norm["op"]["b"][-1])
+        self.assertIn("example", norm["op"]["la"])
+
+        layer = self.cards(render_html(r"y=\mathrm{LayerNorm}(x)", brief=True))["LayerNorm"]
+        for frame in layer["op"]["b"]:
+            self.assertAlmostEqual(sum(frame), 0, places=2)
+
+    def test_a_gate_a_scale_and_a_shift_move_an_example_vector(self):
+        cards = self.cards(render_html(self.STEP, brief=True, op=self.OPS))
+        gate, scale, shift = cards["g_f"], cards["s_f"], cards["b_f"]
+        self.assertEqual((gate["lo"], gate["hi"]), (0.0, 1.0))
+        self.assertEqual(set(gate["op"]["b"][0]), {0.0})
+        self.assertEqual(gate["op"]["b"][-1], gate["op"]["a"][-1])
+        # A scale is used as 1 + scale, and a zero-init layer starts at 0: there nothing changes.
+        self.assertEqual(scale["at"], 0.0)
+        middle = len(scale["ys"]) // 2
+        self.assertEqual(scale["op"]["b"][middle], scale["op"]["a"][middle])
+        self.assertEqual(scale["ys"][middle], 1.0)
+        self.assertEqual(shift["op"]["b"][middle], shift["op"]["a"][middle])
+        self.assertIn("zero-init", scale["n"])
+
+    def test_an_elementwise_product_is_lit_one_entry_at_a_time(self):
+        dot = self.cards(render_html(r"y = a \odot b", legend=True))["⊙"]
+        self.assertEqual(dot["op"]["k"], "odot")
+        self.assertEqual(dot["st"], 1)
+        self.assertEqual(dot["op"]["p"], [round(a * b, 3) for a, b in zip(dot["op"]["a"], dot["op"]["b"])])
+        self.assertEqual(dot["ys"], dot["op"]["p"])
+
+    def test_an_activation_named_in_the_formula_gets_its_curve(self):
+        self.assertEqual([key for key, _name, _hint in named_in(r"\mathrm{SiLU}(x)+\mathrm{ReLU}(x)")], [r"\mathrm{SiLU}", r"\mathrm{ReLU}"])
+        silu = self.cards(render_html(r"y=\mathrm{SiLU}(x)", legend=True))["SiLU"]
+        self.assertEqual((silu["out"], silu["ax"], silu["lo"], silu["hi"]), ("SiLU", "what goes in", -5.0, 5.0))
+        self.assertEqual(silu["ys"][24], 0.0)
+        self.assertLess(min(silu["ys"]), -0.27)
+        relu = self.cards(render_html(r"y=\mathrm{ReLU}(x)", legend=True))["ReLU"]
+        self.assertEqual(relu["ys"][:25], [0.0] * 25)
+
+    def test_a_bare_name_is_given_words_and_no_guessed_picture(self):
+        cards = self.cards(render_html(self.STEP, brief=True))
+        self.assertEqual(cards["FFN"]["t"], "feed-forward net")
+        self.assertIn("not said", cards["FFN"]["n"])
+        self.assertNotIn("op", cards["FFN"])
+        self.assertNotIn("ys", cards["Norm"])
+        # A word that is not an operator is left alone.
+        self.assertEqual(named_in(r"\mathrm{Tr}(\rho)+\mathrm{softmax}(x)"), [])
+
+    def test_the_words_are_in_every_drawing_and_a_define_wins(self):
+        svg = render_svg(self.STEP, op=self.OPS, tips=True)
+        self.assertIn("A SwiGLU feed-forward net: 5376 numbers in, 14336 inside, 5376 out.", svg)
+        own = self.cards(render_html(self.STEP, op=self.OPS, define=[r"\mathrm{FFN}=the block's MLP"]))["FFN"]
+        self.assertEqual((own["n"], own["op"]["k"]), ("the block's MLP", "ffn"))
+        # Words only: no picture.
+        self.assertNotIn("op", self.cards(render_html(self.STEP, op=self.OPS, pop="words"))["FFN"])
+
+    def test_an_op_item_that_cannot_be_read_is_refused(self):
+        for item, said in (
+            ("FFN", "KEY=KIND"),
+            (r"\mathrm{FFN}=conv 3>3>3", "not a kind"),
+            (r"\mathrm{FFN}=swiglu", "needs its widths"),
+            (r"\mathrm{FFN}=swiglu 5376>14336", "three widths"),
+            (r"\mathrm{Norm}=rmsnorm 5>5>5", "takes no widths"),
+        ):
+            with self.assertRaises(FormulaError) as caught:
+                render_html(self.STEP, op=[item])
+            self.assertIn(said, str(caught.exception))
+
+    def test_big_brackets_are_drawn_plain(self):
+        plain_ = layout(r"$h + f(x)$", 22)
+        for sized in (r"$h + f\big(x\big)$", r"$h + f\Bigl(x\Bigr)$", r"$h + f\bigg(x\bigg)$"):
+            self.assertEqual(len(layout(sized, 22).glyphs), len(plain_.glyphs))
+        # \bigcup is a symbol of its own, not a sized bracket.
+        self.assertTrue(render_svg(r"\bigcup_i A_i"))
+
+    def test_the_command_line_and_the_mcp_tool_take_op(self):
+        from eqlens.mcp import TOOLS, handle
+
+        path = os.path.join(self.id().replace(".", "_") + ".html")
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--local", "--op", self.OPS[0], "-o", path, self.STEP]), 0)
+            with open(path, encoding="utf-8") as handle_:
+                self.assertEqual(self.cards(handle_.read())["FFN"]["op"]["k"], "ffn")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(main(["--local", "--op", r"\mathrm{FFN}=conv", "-o", path, self.STEP]), 1)
+            self.assertIn("not a kind", err.getvalue())
+            render = next(tool for tool in TOOLS if tool["name"] == "eqlens_render")
+            self.assertIn("op", render["inputSchema"]["properties"])
+            self.assertEqual(render["inputSchema"]["required"], ["tex"])
+            message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call"}
+            message["params"] = {"name": "eqlens_render", "arguments": {"tex": self.STEP, "format": "html", "op": self.OPS, "path": os.path.abspath(path)}}
+            self.assertNotIn("isError", handle(message)["result"])
+            with open(path, encoding="utf-8") as handle_:
+                self.assertEqual(self.cards(handle_.read())["Norm"]["op"]["k"], "vec")
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+
+
 class _Block:
     type = "text"
 
