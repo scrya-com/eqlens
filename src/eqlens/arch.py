@@ -294,6 +294,22 @@ def _net(op: Op) -> dict:
     }
 
 
+def _generic() -> dict:
+    """A feed-forward net whose kind and widths are not said: the shape every one has, not to scale."""
+    say = [
+        "In: a vector.",
+        "A matrix takes it to a wider vector, often about four times as wide.",
+        "An activation bends each of those numbers on its own. Which one is not said here.",
+        "A second matrix brings it back to the width it came in with.",
+    ]
+    curve = [_short(_ACTS["silu"][1](-4.0 + 8.0 * step / 16)) for step in range(17)]
+    return {
+        "lo": 1, "hi": 4, "at": 1, "st": 1, "ys": [1, 4, 4, 1], "out": "width", "ax": "stage", "u": "", "ou": "",
+        "op": {"k": "ffn", "w": [1, 4, 1], "lb": ["d", "wider", "d"], "two": False, "act": "activation", "cv": curve,
+               "say": say, "n": 0},
+    }
+
+
 def _picture(op: Op, glyph: str) -> dict:
     if op.net:
         return _net(op)
@@ -321,8 +337,11 @@ def attach(rows: Sequence, found: list[dict], items: Sequence[str] = ()) -> None
         if row.key.strip() == r"\odot":
             found[index].update(_product())
             continue
-        kind = NAMES.get(word(row.key) or "", (None, None, None))[2]
-        if kind:
+        name = word(row.key) or ""
+        kind = NAMES.get(name, (None, None, None))[2]
+        if name in ("FFN", "MLP"):
+            found[index].update(_generic())
+        elif kind:
             found[index].update(_picture(Op(row.key, kind), found[index]["g"]))
 
 

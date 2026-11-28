@@ -422,12 +422,12 @@ function plot(p,c){var svg=p.querySelector('svg'),read=p.querySelector('.eqlens-
   function fan(g,x1,y1,h1,x2,y2,h2,t){h1=Math.max(2,h1);h2=Math.max(2,h2);
    g.appendChild(el('path',{d:'M'+x1+' '+(y1-h1/2)+'L'+x2+' '+(y2-h2/2)+'V'+(y2+h2/2)+'L'+x1+' '+(y1+h1/2)+'Z',fill:'currentColor','fill-opacity':.14}));
    g.appendChild(el('text',{x:(x1+x2)/2,y:(y1+y2)/2+3.5,'text-anchor':'middle'},t))}
-  function lab(g,x,t){g.appendChild(el('text',{x:x,y:HH-4,'text-anchor':'middle'},t))}
+  function lab(g,x,t,i){if(o.lb)t=o.lb[i];g.appendChild(el('text',{x:x,y:HH-4,'text-anchor':'middle'},t))}
   function wire(g,x1,y1,x2,y2){g.appendChild(el('line',{x1:x1,y1:y1,x2:x2,y2:y2,stroke:'currentColor','stroke-opacity':.5}))}
   var g1=grp(),g2=grp(),g3=grp(),g4=grp(),lanes=o.two?[cy-hh/2-4,cy+hh/2+4]:[cy],by=lanes[0];
-  col(g1,20,cy,w[0]);lab(g1,26,w[0]);
+  col(g1,20,cy,w[0]);lab(g1,26,w[0],0);
   lanes.forEach(function(yc,j){fan(g2,32,cy,hin,84,yc,hh,o.two?(j?'W₃':'W₁'):'W₁');col(g2,84,yc,w[1])});
-  lab(g2,90,o.two?w[1]+' × 2':w[1]);
+  lab(g2,90,o.two?w[1]+' × 2':w[1],1);
   // The activation: a small box with its own curve in it.
   wire(g3,96,by,114,by);g3.appendChild(el('rect',{x:114,y:by-16,width:36,height:32,rx:4,fill:'none',stroke:'currentColor','stroke-opacity':.5}));
   var cv=o.cv,c0=Math.min.apply(null,cv),c1=Math.max.apply(null,cv),pts=cv.map(function(y,i){
@@ -438,8 +438,8 @@ function plot(p,c){var svg=p.querySelector('svg'),read=p.querySelector('.eqlens-
    g3.appendChild(el('circle',{cx:180,cy:cy,r:7.5,fill:'none',stroke:'currentColor','stroke-opacity':.7}));
    g3.appendChild(el('circle',{cx:180,cy:cy,r:1.8,fill:'currentColor'}));wire(g3,187.5,cy,200,cy)}
   else wire(g3,150,cy,200,cy);
-  col(g3,200,cy,w[1]);lab(g3,206,w[1]);
-  fan(g4,212,cy,hh,264,cy,w[2]*sc,o.two?'W₂':'W₂');col(g4,264,cy,w[2]);lab(g4,270,w[2]);
+  col(g3,200,cy,w[1]);lab(g3,206,w[1],1);
+  fan(g4,212,cy,hh,264,cy,w[2]*sc,o.two?'W₂':'W₂');col(g4,264,cy,w[2]);lab(g4,270,w[2],2);
   put=function(u){var k=Math.round(u*n);G.forEach(function(g,j){g.setAttribute('opacity',still||j===k?1:.36)});read.textContent=still?o.say.join(' '):o.say[k]}}
  else if(o.k==='vec'){
   // An example vector going in and coming out, as bars about a zero line. The symbol's value moves; the bars follow.

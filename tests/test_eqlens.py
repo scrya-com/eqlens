@@ -1146,11 +1146,16 @@ class ArchTests(unittest.TestCase):
         relu = self.cards(render_html(r"y=\mathrm{ReLU}(x)", legend=True))["ReLU"]
         self.assertEqual(relu["ys"][:25], [0.0] * 25)
 
-    def test_a_bare_name_is_given_words_and_no_guessed_picture(self):
+    def test_a_bare_name_is_given_words_and_only_the_shape_every_one_has(self):
         cards = self.cards(render_html(self.STEP, brief=True))
         self.assertEqual(cards["FFN"]["t"], "feed-forward net")
         self.assertIn("not said", cards["FFN"]["n"])
-        self.assertNotIn("op", cards["FFN"])
+        # A bare FFN gets the generic shape: no widths, no weight count, no named activation.
+        generic = cards["FFN"]["op"]
+        self.assertEqual(generic["lb"], ["d", "wider", "d"])
+        self.assertEqual((generic["n"], generic["two"], generic["act"]), (0, False, "activation"))
+        self.assertFalse(any(ch.isdigit() for line in generic["say"] for ch in line))
+        self.assertNotIn("op", self.cards(render_html(self.STEP, brief=True, pop="words"))["FFN"])
         self.assertNotIn("ys", cards["Norm"])
         # A word that is not an operator is left alone.
         self.assertEqual(named_in(r"\mathrm{Tr}(\rho)+\mathrm{softmax}(x)"), [])
