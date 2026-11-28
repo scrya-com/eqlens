@@ -50,7 +50,7 @@ from dataclasses import dataclass
 
 from eqlens.engine import FormulaError
 
-__all__ = ["KINDS", "NAMES", "Op", "attach", "defines", "named", "parse", "refusal", "scalar", "word"]
+__all__ = ["KINDS", "NAMES", "Op", "applied", "attach", "defines", "named", "parse", "refusal", "scalar", "word"]
 
 # The steps a bar picture is drawn at. Fewer than a curve's: each step carries two whole vectors.
 STEPS = 24
@@ -236,7 +236,7 @@ def _bars(kind: str, glyph: str) -> dict:
             came, went, y = base, [v + x for v in base], x
         ins.append([_short(v) for v in came])
         outs.append([_short(v) for v in went])
-        ys.append(_short(y))
+        ys.append(float(f"{y:.5g}"))
         if step == 0:
             first = x
     top = max(abs(v) for frame in ins + outs for v in frame)
@@ -339,12 +339,30 @@ def refusal(key: str) -> str | None:
     )
 
 
+def _silu(x: tuple) -> tuple:
+    return ("div", x, ("add", ("num", 1.0), ("call", "exp", ("neg", x))))
+
+
+def _relu(x: tuple) -> tuple:
+    return ("div", ("add", x, ("call", "abs", x)), ("num", 2.0))
+
+
 def scalar(key: str):
     """An activation that is plain arithmetic on one number, as a function from the bench's node for ``x`` to its node."""
     kind = NAMES.get(word(key) or "", (None, None, None))[2]
-    one = ("num", 1.0)
-    if kind == "silu":
-        return lambda x: ("div", x, ("add", one, ("call", "exp", ("neg", x))))
-    if kind == "relu":
-        return lambda x: ("div", ("add", x, ("call", "abs", x)), ("num", 2.0))
+    return {"silu": _silu, "relu": _relu}.get(kind)
+
+
+def applied(node: tuple) -> tuple[str, str, tuple] | None:
+    """When ``node`` is an activation as ``scalar`` writes it: its kind, its name, and what is inside it."""
+    if isinstance(node, tuple) and node[0] == "div":
+        if node == _silu(node[1]):
+            return "silu", _ACTS["silu"][0], node[1]
+        if isinstance(node[1], tuple) and node[1][0] == "add" and node == _relu(node[1][1]):
+            return "relu", _ACTS["relu"][0], node[1][1]
     return None
+
+
+def hint(kind: str) -> str:
+    """What an activation does, in plain words."""
+    return _ACTS[kind][2]

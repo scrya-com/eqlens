@@ -74,7 +74,7 @@ _LETTERS = {
     "Upsilon", "Phi", "Psi", "Omega", "hbar", "ell",
 }
 _SPACES = {",", ";", ":", "!", " ", "quad", "qquad", "displaystyle", "textstyle", "left", "right", "big", "Big",
-           "bigl", "bigr", "Bigl", "Bigr", "limits", "nolimits"}
+           "bigl", "bigr", "Bigl", "Bigr", "bigg", "Bigg", "biggl", "biggr", "Biggl", "Biggr", "bigm", "limits", "nolimits"}
 # What each of these would need, so the refusal can say it.
 _BEYOND = {
     "partial": "a derivative", "nabla": "a derivative", "int": "an integral", "oint": "an integral",

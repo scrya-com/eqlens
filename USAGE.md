@@ -130,7 +130,7 @@ eqlens --brief -o ffn.html \
 
 The kinds are `swiglu`, `silu`, `gelu`, `relu`, `sigmoid`, `tanh`, `rmsnorm`, `layernorm`, `gate`, `scale` (used as `1 + scale`), and `shift`. Widths after an activation make it a feed-forward net that uses it: `--op '\mathrm{MLP}=gelu 768>3072>768'`. An `--op` also writes the symbol's meaning in the ledger, so the PNG and SVG say "A SwiGLU feed-forward net: 5376 numbers in, 14336 inside, 5376 out." A `--define` of your own for the same symbol wins, and the picture stays. The vectors in the bars are examples, fixed and labelled so. `--no-plot` leaves these pictures out with the rest.
 
-On a bench, `\mathrm{SiLU}` and `\mathrm{ReLU}` are read as written, since each is arithmetic on one number. A layer is refused, with the reason: it takes a whole vector and gives a whole vector, so there is no one number to plot.
+On a bench, `\mathrm{SiLU}` and `\mathrm{ReLU}` are read as written, since each is arithmetic on one number. On the page each has a row of its own, as `exp` has: what is inside it now, what comes out, and its curve with a dot that follows the sliders. A layer is refused, with the reason: it takes a whole vector and gives a whole vector, so there is no one number to plot.
 
 `--link 'KEY=URL words'` puts a link at the foot of that symbol's card, to a video or a page that explains it. The words after the URL are what the link says; without them it says the site's name. The symbol needs a ledger row, so give it a `--define`. Click or tap the symbol to pin its card, then follow the link.
 

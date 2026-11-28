@@ -407,13 +407,13 @@ function box(f){var p=f.querySelector('.eqlens-pop');if(p)return p;p=document.cr
  p.innerHTML='<p class="eqlens-pop-title"><b></b><span></span></p>\x3csvg viewBox="0 0 '+W+' '+H+'" aria-hidden="true"></svg>'+
   '<p class="eqlens-pop-read"></p><p class="eqlens-pop-note"></p><p class="eqlens-pop-more"><a target="_blank" rel="noopener"></a></p>';f.appendChild(p);return p}
 function plot(p,c){var svg=p.querySelector('svg'),read=p.querySelector('.eqlens-pop-read');
- cancelAnimationFrame(raf);svg.textContent='';
+ cancelAnimationFrame(raf);svg.textContent='';read.style.minHeight='';
  if(!c.ys){svg.style.display='none';
   read.textContent=c.v!=null?c.g+' = '+num(c.v)+unit(c.u):c.now!=null?c.g+' = '+num(c.now)+unit(c.u)+' as it stands':'';
   read.style.display=read.textContent?'':'none';return}
  svg.style.display='';read.style.display='';
  var ys=c.ys,n=ys.length-1,s=span(ys),lo=s[0],hi=s[1],ink=c.c||'currentColor',put,o=c.op||{},HH=o.k==='ffn'?(o.two?150:130):H;
- svg.setAttribute('viewBox','0 0 '+W+' '+HH);read.style.minHeight=o.k==='ffn'?'2.8em':'';
+ svg.setAttribute('viewBox','0 0 '+W+' '+HH);if(o.k==='ffn')read.style.minHeight='2.8em';
  if(o.k==='ffn'){
   // A feed-forward net: its blocks left to right, each as tall as it is wide in numbers. One stage is lit at a time.
   var w=o.w,sc=(o.two?56:100)/Math.max(w[0],w[1],w[2]),cy=o.two?70:62,hin=w[0]*sc,hh=w[1]*sc,G=[];

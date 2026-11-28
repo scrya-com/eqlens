@@ -6,7 +6,8 @@ a small plot of the result as that symbol alone crosses its range.
 
 A function the formula applies, exp or ln, has a row of its own with no
 slider: what is inside it now, what comes out, and the function's curve with a
-dot that moves as the sliders do.
+dot that moves as the sliders do. So does an activation of a network that is
+arithmetic on one number, SiLU or ReLU.
 """
 
 from __future__ import annotations
@@ -14,10 +15,14 @@ from __future__ import annotations
 import html
 import json
 
+from eqlens import arch
 from eqlens.bench.expr import to_js
 from eqlens.bench.spec import tree
 from eqlens.engine import FormulaError
 from eqlens.render import render
+
+# An activation as JavaScript, of ``u``.
+_ACT_JS = {"silu": "u/(1+Math.exp(-u))", "relu": "Math.max(0,u)"}
 
 _CSS = """
 :root{--bg:#0b0d12;--card:#12141a;--fg:#f2f2f7;--dim:#8b949e;--line:#262a33}
@@ -109,7 +114,7 @@ moving.forEach(function(s){var el=root.querySelector('.row[data-name="'+s.name+'
 var applied=[];root.querySelectorAll('.row.applied').forEach(function(el,i){
  applied.push({a:APPLIED[i],out:el.querySelector('output'),spark:el.querySelector('canvas')})});
 function inside(a,env){var u;try{u=a.inside(env)}catch(e){u=NaN}return (typeof u==='number'&&isFinite(u))?u:NaN}
-function drawApplied(p){var a=p.a,fn=a.fn==='ln'?Math.log:Math.exp,e={},k,lo=Infinity,hi=-Infinity,now=inside(a,v);
+function drawApplied(p){var a=p.a,fn=a.f,e={},k,lo=Infinity,hi=-Infinity,now=inside(a,v);
  for(k in v)e[k]=v[k];for(var i=0;i<=120;i++){e[sweep.name]=sweep.min+(sweep.max-sweep.min)*i/120;var u=inside(a,e);
   if(!isNaN(u)&&(a.fn!=='ln'||u>0)){lo=Math.min(lo,u);hi=Math.max(hi,u)}}
  if(!isNaN(now)&&(a.fn!=='ln'||now>0)){lo=Math.min(lo,now);hi=Math.max(hi,now)}
@@ -156,7 +161,7 @@ def _applied(spec: dict, node: tuple) -> list[tuple[dict, tuple]]:
     """Each of exp and ln the formula applies, once: its name, how it is said, the tip, its ledger row, and what is inside."""
     from eqlens.constants import defines as constant_defines
     from eqlens.legend import _NAMED, _shape, plain, plan
-    from eqlens.pop import _APPLIED, _calls
+    from eqlens.pop import _APPLIED
 
     try:
         define = constant_defines(list(spec["constant"])) + list(spec["define"])
@@ -165,12 +170,30 @@ def _applied(spec: dict, node: tuple) -> list[tuple[dict, tuple]]:
         rows = []
     said = {command: (name, hint) for command, name, hint in _NAMED}
     found, seen = [], set()
-    for fn, inside in _calls(node):
-        if fn in seen:
-            continue
-        seen.add(fn)
-        index = next((i for i, row in enumerate(rows) if _shape(row.key) == _shape(_APPLIED[fn][0])), None)
-        found.append(({"fn": fn, "says": said[fn][0], "means": plain(said[fn][1]), "row": index}, inside))
+
+    def walk(part):
+        """Each function applied, outermost first. The exp inside SiLU is SiLU's own, not one the formula wrote."""
+        if not isinstance(part, tuple) or part[0] in ("num", "sym", "const"):
+            return
+        act = arch.applied(part)
+        if act:
+            kind, name, inside = act
+            if kind not in seen:
+                seen.add(kind)
+                index = next((i for i, row in enumerate(rows) if arch.NAMES.get(arch.word(row.key) or "", ("", "", ""))[2] == kind), None)
+                found.append(({"fn": name, "js": _ACT_JS[kind], "says": "", "means": plain(arch.hint(kind)), "row": index}, inside))
+            walk(inside)
+            return
+        fn = part[1] if part[0] == "call" and part[1] in _APPLIED else "exp" if part[:2] == ("pow", ("const", "e")) else None
+        if fn and fn not in seen:
+            seen.add(fn)
+            index = next((i for i, row in enumerate(rows) if _shape(row.key) == _shape(_APPLIED[fn][0])), None)
+            js = "Math.log(u)" if fn == "ln" else "Math.exp(u)"
+            found.append(({"fn": fn, "js": js, "says": said[fn][0], "means": plain(said[fn][1]), "row": index}, part[2]))
+        for child in part[1:]:
+            walk(child)
+
+    walk(node)
     return found
 
 
@@ -226,10 +249,10 @@ def write(spec: dict, font: str = "sans") -> bytes:
             lit.append(name["row"])
         rows.append(
             f'<div class="row applied"{row} style="--c:#c9d1d9"><div><span class="glyph">{esc(name["fn"])}</span>'
-            f'<span class="says">{esc(name["says"])}</span></div><output aria-live="off"></output>'
+            + (f'<span class="says">{esc(name["says"])}</span>' if name["says"] else "") + '</div><output aria-live="off"></output>'
             f'<canvas aria-hidden="true"></canvas><p class="means">{esc(name["means"])}</p></div>'
         )
-        applied.append(f'{{fn:{_json(name["fn"])},inside:function(v){{return {to_js(inside, lambda key: "v." + names[key])}}}}}')
+        applied.append(f'{{fn:{_json(name["fn"])},f:function(u){{return {name["js"]}}},inside:function(v){{return {to_js(inside, lambda key: "v." + names[key])}}}}}')
     # Pointing at a slider dims the drawing and lights that symbol in it.
     glow = "".join(
         f'.bench[data-lit="{index}"] .card svg :is(.f,.r){{opacity:.28}}.bench[data-lit="{index}"] .card svg .s{index}{{opacity:1}}'

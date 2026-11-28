@@ -312,7 +312,14 @@ class SpecTests(unittest.TestCase):
         spec = build(r"y = \mathrm{SiLU}(x)", sets=["x=2:-5:5"])
         self.assertEqual(spec["expr"], "x/(1+exp(-x))")
         self.assertAlmostEqual(work_out(spec), 2 / (1 + math.exp(-2)))
-        self.assertIn(b"Math.exp", data(spec, "page"))
+        # On the page SiLU has a row of its own, and the exp inside it, which the formula never wrote, has none.
+        page = data(spec, "page").decode("utf-8")
+        self.assertEqual(page.count('class="row applied"'), 1)
+        self.assertIn('<span class="glyph">SiLU</span>', page)
+        self.assertIn("{fn:\"SiLU\",f:function(u){return u/(1+Math.exp(-u))},inside:function(v){return v.x}}", page)
+        both = data(build(r"y = \mathrm{ReLU}(x) + \exp(-x)", sets=["x=1:-3:3"]), "page").decode("utf-8")
+        self.assertEqual(re.findall(r"\{fn:\"(\w+)\"", both), ["ReLU", "exp"])
+        self.assertEqual(work_out(build(r"y = \bigg(x\bigg)^2", sets=["x=3:0:5"])), 9.0)
         self.assertEqual(work_out(build(r"y = \mathrm{ReLU}(x)", sets=["x=-3:-5:5"])), 0.0)
 
     def test_a_special_case_is_marked_as_one(self):
@@ -557,7 +564,7 @@ class McpTests(unittest.TestCase):
         page = data(spec, "page").decode("utf-8")
         self.assertIn('class="row applied"', page)
         self.assertIn("exponential", page)
-        self.assertIn('var APPLIED=[{fn:"exp",inside:function(v){return ', page)
+        self.assertIn('var APPLIED=[{fn:"exp",f:function(u){return Math.exp(u)},inside:function(v){return ', page)
         plain = data(build("F=ma"), "page").decode("utf-8")
         self.assertNotIn('class="row applied"', plain)
         self.assertIn("var APPLIED=[];", plain)

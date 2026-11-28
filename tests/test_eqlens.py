@@ -1119,6 +1119,8 @@ class ArchTests(unittest.TestCase):
         gate, scale, shift = cards["g_f"], cards["s_f"], cards["b_f"]
         self.assertEqual((gate["lo"], gate["hi"]), (0.0, 1.0))
         self.assertEqual(set(gate["op"]["b"][0]), {0.0})
+        # The line under the bars reads the same number on both sides.
+        self.assertEqual(gate["ys"], [float(f"{step / 24:.5g}") for step in range(25)])
         self.assertEqual(gate["op"]["b"][-1], gate["op"]["a"][-1])
         # A scale is used as 1 + scale, and a zero-init layer starts at 0: there nothing changes.
         self.assertEqual(scale["at"], 0.0)
