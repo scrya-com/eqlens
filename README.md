@@ -45,6 +45,30 @@ eqlens -o euler.png 'e^{i\pi}+1=0'
   <img src="docs/euler.png" alt="Euler's identity" width="280">
 </p>
 
+## See inside a layer
+
+A formula from a model's architecture names layers, not arithmetic: `FFN` hides a shape, `RMSNorm` hides what it does to a vector. In an `.html` card each operator gets the one picture that shows it.
+
+<p align="center">
+  <img src="docs/layers.png" alt="Two cards open under a transformer block formula. Under FFN: a SwiGLU drawn to scale, 5376 numbers in, two branches of 14336, SiLU on one, multiplied, then back to 5376. Under Norm: an example vector as bars going in with RMS 1.98, and coming out with RMS 1" width="100%">
+</p>
+
+```bash
+eqlens --brief -o block.html \
+  --op '\mathrm{FFN}=swiglu 5376>14336>5376' --op '\mathrm{Norm}=rmsnorm' \
+  --op 'g=gate' --op 's=scale' --op 'b=shift' \
+  'h \leftarrow h + g \odot \mathrm{FFN}\left(\mathrm{Norm}(h)\,(1+s)+b\right)'
+```
+
+| Operator | Its card |
+|---|---|
+| A feed-forward net | Its blocks left to right, each as tall as it is wide, lit one stage at a time, with the weights counted. SwiGLU is drawn as built: two copies widened, SiLU bends one, the two multiplied, a third matrix narrows it |
+| SiLU, GELU, ReLU, sigmoid, tanh | The curve: each is a function of one number |
+| RMSNorm, LayerNorm | An example vector as bars, in and out. The input grows and shrinks; what comes out stays the same size |
+| Gate, scale (as `1 + scale`), shift, `⊙` | Bars that follow the symbol through its range. Scale and shift start at 0, where nothing changes: where a zero-init FiLM or AdaLN layer starts |
+
+`SiLU`, `GELU`, `ReLU`, `RMSNorm`, `LayerNorm`, and `\odot` say what they are, so `--brief` is enough. A bare `FFN` or `MLP` gets the shape every one has, not to scale, with no numbers guessed. `--op 'KEY=KIND [WIDTHS]'` says the rest, and the MCP tool takes the same items as `op`. Try it at [scrya.com/eqlens](https://scrya.com/eqlens/#layers); [USAGE.md](USAGE.md#the-operators-of-a-network) has every kind.
+
 ## Name the symbols
 
 `--legend` colors each Greek letter and lists it under the formula with its English name. Accents and scripts are read the way people say them: "ψ hat", "∫ from −∞", "u star", "A transpose". A mark that is not a power says so.

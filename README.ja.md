@@ -45,6 +45,30 @@ eqlens -o euler.png 'e^{i\pi}+1=0'
   <img src="docs/euler.png" alt="オイラーの等式" width="280">
 </p>
 
+## 層の中を見る
+
+モデルの構造を書いた式は、計算ではなく層の名前を並べます。`FFN` は形を、`RMSNorm` はベクトルに何をするかを隠しています。`.html` のカードでは、演算ごとにその働きを見せる絵が一枚付きます。
+
+<p align="center">
+  <img src="docs/layers.png" alt="Transformer ブロックの式の下に開いた二枚のカード。FFN の下には幅どおりの SwiGLU、Norm の下には入る前と出た後のベクトルの棒" width="100%">
+</p>
+
+```bash
+eqlens --brief -o block.html \
+  --op '\mathrm{FFN}=swiglu 5376>14336>5376' --op '\mathrm{Norm}=rmsnorm' \
+  --op 'g=gate' --op 's=scale' --op 'b=shift' \
+  'h \leftarrow h + g \odot \mathrm{FFN}\left(\mathrm{Norm}(h)\,(1+s)+b\right)'
+```
+
+| 演算 | カード |
+|---|---|
+| フィードフォワード層 | ブロックを左から右へ、高さは幅どおり。一段ずつ光り、重みの数も出ます。SwiGLU は作りどおり: 二つに広げ、片方に SiLU、掛け合わせ、三つ目の行列で戻します |
+| SiLU、GELU、ReLU、sigmoid、tanh | 曲線。どれも数一つの関数です |
+| RMSNorm、LayerNorm | 例のベクトルを棒で、入る前と出た後。入力が大きくても小さくても、出る大きさは同じです |
+| ゲート、スケール (`1 + scale`)、シフト、`⊙` | 記号の値に合わせて動く棒。スケールとシフトは 0 から始まり、そこでは何も変わりません |
+
+`SiLU`、`GELU`、`ReLU`、`RMSNorm`、`LayerNorm`、`\odot` は名前で分かるので `--brief` だけで足ります。幅の書かれていない `FFN` や `MLP` には、どれにも共通の形を縮尺なしで描き、数は推測しません。残りは `--op 'KEY=KIND [WIDTHS]'` で書きます。MCP では同じ項目を `op` で渡します。[scrya.com/eqlens](https://scrya.com/eqlens/#layers) で試せます。
+
 ## 記号に名前を付ける
 
 `--legend` はギリシャ文字に色を付け、式の下に英語の名前と並べます。アクセントや添字は人が言うとおりに読みます。「ψ hat」「∫ from −∞」「u star」「A transpose」。べき乗でない印は、そうでないと書きます。
