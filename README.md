@@ -12,6 +12,7 @@
   One math formula, drawn as an SVG or a PNG.<br>
   Every symbol colored, named the way you say it, and lit up with its meaning when you point at it.<br>
   On a web page a card opens under the symbol, with a moving plot of what it alone does to the result.<br>
+  The layers of a neural network get the picture of what they do: an FFN drawn to scale, a norm as bars, SiLU as its curve.<br>
   Then a bench to work it by hand: a page with sliders, a workbook, and an animation, in the same colors.<br>
   It reads the formula aloud, draws it as a shader, and serves agents over MCP.<br>
   In a plain terminal it draws the formula in braille dots, and burns those dots into a source file as a comment.<br>
