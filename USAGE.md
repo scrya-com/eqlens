@@ -119,7 +119,7 @@ A formula from a model's architecture names layers, not arithmetic: there is no 
 | `\odot` | One side, the other, and the product, lit entry by entry | "Matching entries" is the whole idea |
 | A gate, a scale, a shift | The same bars, as the symbol crosses its range | At 0 a scale and a shift change nothing: where a zero-init layer starts |
 
-`\mathrm{SiLU}`, `\mathrm{GELU}`, `\mathrm{ReLU}`, `\mathrm{RMSNorm}`, `\mathrm{LayerNorm}`, and `\odot` say what they are, so `--legend` or `--brief` is enough. `\mathrm{FFN}`, `\mathrm{MLP}`, and `\mathrm{Norm}` do not say which kind or how wide: they get words, and eqlens does not guess a picture. `--op 'KEY=KIND'` says the rest:
+`\mathrm{SiLU}`, `\mathrm{GELU}`, `\mathrm{ReLU}`, `\mathrm{RMSNorm}`, `\mathrm{LayerNorm}`, and `\odot` say what they are, so `--legend` or `--brief` is enough. `\mathrm{FFN}`, `\mathrm{MLP}`, and `\mathrm{Norm}` do not say which kind or how wide. A bare `FFN` or `MLP` gets the shape every one has, not to scale: in at `d`, wider, an activation, back to `d`, with no numbers guessed. A bare `Norm` gets words only. `--op 'KEY=KIND'` says the rest:
 
 ```bash
 eqlens --brief -o ffn.html \
