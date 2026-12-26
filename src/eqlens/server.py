@@ -68,6 +68,7 @@ class Handler(BaseHTTPRequestHandler):
                 "define": query.get("define", []),
                 "tier": query.get("tier", []),
                 "font": query.get("font", [None])[0],
+                "theme": query.get("theme", [None])[0],
             },
         )
 
@@ -107,6 +108,8 @@ class Handler(BaseHTTPRequestHandler):
         kwargs["credit"] = fields.get("credit") is not False
         if fields.get("font"):
             kwargs["font"] = str(fields["font"])
+        if fields.get("theme"):
+            kwargs["theme"] = str(fields["theme"])
         if dpi is not None:
             if not isinstance(dpi, int) or isinstance(dpi, bool):
                 self._json(400, {"error": "dpi must be an integer"})

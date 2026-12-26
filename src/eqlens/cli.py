@@ -43,6 +43,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dpi", type=int, default=220, help="PNG resolution")
     parser.add_argument("--color", default="#f2f2f7")
     parser.add_argument("--bg", default=None, help='opaque background such as #1c1c1e, or "transparent"')
+    parser.add_argument("--theme", default=None, help="color theme: dark, grok, light, paper, nord, tokyo, solarized-dark, solarized-light, rose-pine, mono-dark, mono-light")
+    parser.add_argument("--themes", action="store_true", help="list built-in color themes, and exit")
     parser.add_argument("--font", choices=sorted(FONTS), default="sans", help="sans (default), serif, stix, or cm")
     parser.add_argument(
         "--display",
@@ -219,6 +221,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.constants:
         for name, (symbol, _what, _exact, _value) in CONSTANTS.items():
             print(f"{name:<10} {symbol:<14} {plain(meaning(name))}")
+        return 0
+    if args.themes:
+        from eqlens.themes import list_themes
+
+        for item in list_themes():
+            print(f"{item['name']:<18} {item['mode']:<6} {item['card']}  {item['label']}")
         return 0
     if args.spec and not args.bench:
         parser.error("--spec needs --bench FILE to say what to write")
@@ -430,6 +438,7 @@ def _bench(tex: str | None, args, asked: dict) -> int:
             name=asked.get("name", ""),
             about=asked.get("about", ""),
             notes=args.note,
+            theme=args.theme,
         )
     for path in args.bench:
         print(make(spec, path, font=args.font))
@@ -446,6 +455,7 @@ def _render(tex: str, fmt: str, args) -> bytes:
         "dpi": args.dpi,
         "color": args.color,
         "bg": args.bg,
+        "theme": args.theme,
         "legend": args.legend,
         "brief": args.brief,
         "tips": args.tips,

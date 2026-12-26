@@ -71,6 +71,7 @@ TOOLS = [
                 "notes": {**_STRINGS, "description": "One to four short lines of fine print."},
                 "op": {**_STRINGS, "description": "'KEY=KIND' items for a formula from a network's architecture: what kind of operator a symbol is. '\\mathrm{FFN}=swiglu 5376>14336>5376' (or gelu, relu, silu with widths), '\\mathrm{Norm}=rmsnorm' or layernorm, 'g=gate', 's=scale' (used as 1 + s), 'b=shift'. The ledger says it in words; in html the card under the symbol draws it."},
                 "link": {**_STRINGS, "description": "html only: 'KEY=URL words to show' items. A link in that symbol's card, to a video or a page the user gave."},
+                "theme": {"type": "string", "description": "Optional color theme: dark, grok, light, paper, nord, tokyo, solarized-dark, solarized-light, rose-pine, mono-dark, mono-light."},
                 "path": {"type": "string", "description": "Where to write the file. Default: a temporary folder."},
             },
             "required": ["tex"],
@@ -198,6 +199,7 @@ TOOLS = [
                 "notes": _STRINGS,
                 "name": {"type": "string", "description": "What the formula is called."},
                 "about": {"type": "string", "description": "One plain sentence with the idea of it."},
+                "theme": {"type": "string", "description": "Optional color theme: dark, grok, light, paper, nord, tokyo, solarized-dark, solarized-light, rose-pine, mono-dark, mono-light."},
                 "outputs": {
                     "type": "array",
                     "items": {"type": "string", "enum": ["html", "xlsx", "scene", "spec"]},
@@ -249,6 +251,7 @@ def render_tool(args: dict) -> dict:
         notes=_strings(args, "notes"),
         link=_strings(args, "link"),
         op=_strings(args, "op"),
+        theme=args.get("theme") or None,
     )
     path = args.get("path")
     if path:
@@ -359,6 +362,7 @@ def bench_tool(args: dict) -> dict:
         notes=_strings(args, "notes"),
         name=str(args.get("name") or ""),
         about=str(args.get("about") or ""),
+        theme=args.get("theme") or None,
     )
     outputs = args.get("outputs") or ["html", "xlsx"]
     endings = {"html": ".html", "xlsx": ".xlsx", "scene": ".py", "spec": ".json"}

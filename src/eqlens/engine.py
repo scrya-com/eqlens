@@ -199,6 +199,8 @@ def to_svg(
     label: str,
     fg: str,
     bg: str | None,
+    dim: str | None = None,
+    mark: str | None = None,
     tips: bool = False,
     credit: tuple[float, float, float, str, str] | None = None,
     desc: str = "",
@@ -241,8 +243,8 @@ def to_svg(
 
     css = [
         f".{uid}{{fill:var(--eq-fg,{fg})}}",
-        f".{uid} .d{{fill:var(--eq-dim,{ROLES['dim']})}}",
-        f".{uid} .k{{fill:var(--eq-mark,{ROLES['mark']})}}",
+        f".{uid} .d{{fill:var(--eq-dim,{dim or ROLES['dim']})}}",
+        f".{uid} .k{{fill:var(--eq-mark,{mark or ROLES['mark']})}}",
         f".{uid} .hit{{fill:none;pointer-events:all}}",
     ]
     if bg:
@@ -281,10 +283,10 @@ def to_svg(
     )
 
 
-def to_png(scene: Scene, *, dpi: int, fg: str, bg: str | None) -> bytes:
+def to_png(scene: Scene, *, dpi: int, fg: str, bg: str | None, dim: str | None = None, mark: str | None = None) -> bytes:
     """Fill the same outlines the SVG uses."""
     with LOCK:
-        figure = _painted(scene, dpi, fg, bg)
+        figure = _painted(scene, dpi, fg, bg, dim=dim, mark=mark)
         out = io.BytesIO()
         figure.savefig(out, format="png", dpi=dpi, transparent=not bg, facecolor=bg or "none")
     return out.getvalue()
@@ -298,8 +300,8 @@ def to_rgba(scene: Scene, *, dpi: float, fg: str) -> np.ndarray:
         return np.asarray(figure.canvas.buffer_rgba()).copy()
 
 
-def _painted(scene: Scene, dpi: float, fg: str, bg: str | None) -> Figure:
-    colors = dict(ROLES, fg=fg)
+def _painted(scene: Scene, dpi: float, fg: str, bg: str | None, *, dim: str | None = None, mark: str | None = None) -> Figure:
+    colors = dict(ROLES, fg=fg, dim=dim or ROLES["dim"], mark=mark or ROLES["mark"])
     by_color: dict[str, list[Path]] = {}
     for group in scene.groups:
         for mark in group.marks:

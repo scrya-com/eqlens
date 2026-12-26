@@ -25,7 +25,7 @@ from eqlens.render import render
 _ACT_JS = {"silu": "u/(1+Math.exp(-u))", "relu": "Math.max(0,u)"}
 
 _CSS = """
-:root{--bg:#0b0d12;--card:#12141a;--fg:#f2f2f7;--dim:#8b949e;--line:#262a33}
+:root{--bg:#0b0d12;--card:#12141a;--fg:#f2f2f7;--dim:#8b949e;--line:#262a33;--ghost:#4a5160;--applied:#c9d1d9}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 .bench{max-width:900px;margin:0 auto;padding:24px 16px 48px}
@@ -88,10 +88,12 @@ function path(g,xs,ys,X,Y,s,r){if(s&&s.step){g.save();g.setLineDash([]);g.fillSt
  if(!isNaN(ys[j])){g.beginPath();g.arc(X(xs[j]),Y(ys[j]),r||3.5,0,7);g.fill()}}g.restore();return}
  var pen=false;g.beginPath();for(var i=0;i<xs.length;i++){
  if(isNaN(ys[i])){pen=false;continue}if(pen)g.lineTo(X(xs[i]),Y(ys[i]));else g.moveTo(X(xs[i]),Y(ys[i]));pen=true}g.stroke()}
+function cssVar(name,fb){var v=getComputedStyle(document.documentElement).getPropertyValue(name);return (v&&v.trim())||fb}
 function drawMain(){var q=size(main),g=q[0],w=q[1],h=q[2],L=58,R=14,T=12,B=40;
+ var lineC=cssVar('--line','#262a33'),dimC=cssVar('--dim','#8b949e'),ghostC=cssVar('--ghost','#4a5160'),fgC=cssVar('--fg','#f2f2f7');
  var now=run(sweep,v,240),was=run(sweep,start,240),ys=span([now[1],was[1]]);
  var X=function(x){return L+(x-sweep.min)/(sweep.max-sweep.min)*(w-L-R)},Y=function(y){return h-B-(y-ys[0])/(ys[1]-ys[0])*(h-T-B)};
- g.font='12px system-ui,sans-serif';g.lineWidth=1;g.strokeStyle='#262a33';g.fillStyle='#8b949e';
+ g.font='12px system-ui,sans-serif';g.lineWidth=1;g.strokeStyle=lineC;g.fillStyle=dimC;
  g.textAlign='center';g.textBaseline='top';ticks(sweep.min,sweep.max,7).forEach(function(t){
   g.beginPath();g.moveTo(X(t),T);g.lineTo(X(t),h-B);g.stroke();
   g.textAlign=X(t)>w-R-24?'right':'center';g.fillText(fmt(t),Math.min(X(t),w-2),h-B+6)});
@@ -99,14 +101,14 @@ function drawMain(){var q=size(main),g=q[0],w=q[1],h=q[2],L=58,R=14,T=12,B=40;
   g.beginPath();g.moveTo(L,Y(t));g.lineTo(w-R,Y(t));g.stroke();g.fillText(fmt(t),L-8,Y(t))});
  g.textAlign='right';g.textBaseline='bottom';g.fillStyle=sweep.color;g.fillText(sweep.shown+(sweep.unit?' ('+sweep.unit+')':''),w-R,h);
  g.save();g.beginPath();g.rect(L,T,w-L-R,h-T-B);g.clip();
- g.setLineDash([4,4]);g.strokeStyle='#4a5160';g.lineWidth=1.5;path(g,was[0],was[1],X,Y,sweep,2.5);g.setLineDash([]);
+ g.setLineDash([4,4]);g.strokeStyle=ghostC;g.lineWidth=1.5;path(g,was[0],was[1],X,Y,sweep,2.5);g.setLineDash([]);
  g.strokeStyle=sweep.color;g.lineWidth=2.5;g.lineJoin='round';path(g,now[0],now[1],X,Y,sweep,4);
- var y=f(v);if(!isNaN(y)){g.fillStyle='#f2f2f7';g.beginPath();g.arc(X(v[sweep.name]),Y(y),5,0,7);g.fill()}
+ var y=f(v);if(!isNaN(y)){g.fillStyle=fgC;g.beginPath();g.arc(X(v[sweep.name]),Y(y),5,0,7);g.fill()}
  g.restore();out.textContent=fmt(y)+(S.output.unit&&!isNaN(y)?' '+S.output.unit:'')}
 function drawSpark(s,c){var q=size(c),g=q[0],w=q[1],h=q[2],d=run(s,v,60),ys=span([d[1]]);
  var X=function(x){return 3+(x-s.min)/(s.max-s.min)*(w-6)},Y=function(y){return h-4-(y-ys[0])/(ys[1]-ys[0])*(h-8)};
  g.strokeStyle=s.color;g.lineWidth=1.6;g.lineJoin='round';path(g,d[0],d[1],X,Y,s,d[0].length>30?1.2:2);
- var y=f(v);if(!isNaN(y)){g.fillStyle='#f2f2f7';g.beginPath();g.arc(X(v[s.name]),Y(y),3,0,7);g.fill()}}
+ var y=f(v);if(!isNaN(y)){g.fillStyle=cssVar('--fg','#f2f2f7');g.beginPath();g.arc(X(v[s.name]),Y(y),3,0,7);g.fill()}}
 var rows={};
 moving.forEach(function(s){var el=root.querySelector('.row[data-name="'+s.name+'"]');
  rows[s.name]={el:el,range:el.querySelector('input[type=range]'),num:el.querySelector('input[type=number]'),spark:el.querySelector('canvas')}});
@@ -123,8 +125,8 @@ function drawApplied(p){var a=p.a,fn=a.f,e={},k,lo=Infinity,hi=-Infinity,now=ins
  var q=size(p.spark),g=q[0],w=q[1],h=q[2];if(!(hi>=lo))return;if(hi-lo<1e-9){lo-=1;hi+=1;if(a.fn==='ln')lo=Math.max(lo,hi/100)}
  var xs=[],ys=[];for(var j=0;j<=60;j++){var x=lo+(hi-lo)*j/60;xs.push(x);ys.push(fn(x))}
  var s=span([ys]),X=function(x){return 3+(x-lo)/(hi-lo)*(w-6)},Y=function(t){return h-4-(t-s[0])/(s[1]-s[0])*(h-8)};
- g.strokeStyle='#c9d1d9';g.lineWidth=1.6;g.lineJoin='round';path(g,xs,ys,X,Y);
- if(!isNaN(y)){g.fillStyle='#f2f2f7';g.beginPath();g.arc(X(now),Y(y),3,0,7);g.fill()}}
+ g.strokeStyle=cssVar('--applied','#c9d1d9');g.lineWidth=1.6;g.lineJoin='round';path(g,xs,ys,X,Y);
+ if(!isNaN(y)){g.fillStyle=cssVar('--fg','#f2f2f7');g.beginPath();g.arc(X(now),Y(y),3,0,7);g.fill()}}
 function draw(){drawMain();moving.forEach(function(s){drawSpark(s,rows[s.name].spark)});applied.forEach(drawApplied)}
 function set(s,x,from){if(!isFinite(x))return;if(s.step)x=s.min+Math.round((x-s.min)/s.step)*s.step;v[s.name]=x;var r=rows[s.name];
  if(from!==r.range)r.range.value=x;if(from!==r.num)r.num.value=num(x);draw()}
@@ -197,17 +199,21 @@ def _applied(spec: dict, node: tuple) -> list[tuple[dict, tuple]]:
     return found
 
 
-def write(spec: dict, font: str = "sans") -> bytes:
+def write(spec: dict, font: str = "sans", theme: str | None = None) -> bytes:
     """The page as bytes: a whole HTML document."""
+    from eqlens.themes import get_theme
+
+    theme_name = theme if theme is not None else spec.get("theme")
+    active = get_theme(theme_name) if theme_name is not None else None
     node = tree(spec)
     names = {entry["key"]: entry["name"] for entry in spec["symbols"]}
     function = to_js(node, lambda key: "v." + names[key])
     card = render(
         spec["tex"], "svg", brief=True, define=spec["define"], tier=spec["tier"], constant=spec["constant"],
-        shared=spec["shared"], notes=spec["notes"], known=False, font=font,
+        shared=spec["shared"], notes=spec["notes"], known=False, font=font, theme=theme_name,
     ).decode("utf-8")
     try:
-        computed = render(spec["computed"], "svg", color="#8b949e", font=font).decode("utf-8")
+        computed = render(spec["computed"], "svg", color=active.dim if active else "#8b949e", font=font).decode("utf-8")
     except FormulaError:
         computed = html.escape(spec["expr"])
     esc = html.escape
@@ -267,10 +273,16 @@ def write(spec: dict, font: str = "sans") -> bytes:
             for entry in spec["symbols"]
         ],
     }
+    theme_css = (
+        f":root{{--bg:{active.bg};--card:{active.card};--fg:{active.fg};--dim:{active.dim};"
+        f"--line:{active.line};--ghost:{active.ghost};--applied:{active.applied}}}"
+        if active is not None
+        else ""
+    )
     page = (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f"<title>{esc(title)}</title><style>{_CSS}{glow}</style></head>\n<body>"
+        f"<title>{esc(title)}</title><style>{_CSS}{theme_css}{glow}</style></head>\n<body>"
         '<main class="bench" id="bench">'
         f"<h1>{esc(title)}</h1>" + (f'<p class="about">{esc(about)}</p>' if about else "")
         + f'<section class="card">{card.strip()}</section>'

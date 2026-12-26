@@ -174,6 +174,7 @@ def build(
     about: str = "",
     notes: Sequence[str] = (),
     hints: Sequence = (),
+    theme: str | None = None,
 ) -> dict:
     """Make the spec for ``tex``.
 
@@ -188,6 +189,9 @@ def build(
     from a model: one for a symbol that is not there is dropped without a word,
     and a ``sets`` item for the same symbol wins.
     """
+    from eqlens.themes import get_theme, recolor
+
+    active_theme = get_theme(theme) if theme is not None else None
     text = normalize_tex(tex)[1:-1].strip()
     formula = layout(f"${text}$", 22)
     settings = _sets(sets)
@@ -369,6 +373,7 @@ def build(
         while plain_name in taken:
             plain_name += "_"
         taken.add(plain_name)
+        base_color = (row.color if row is not None else None) or "#f2f2f7"
         entry = {
             "key": key,
             "name": plain_name,
@@ -376,7 +381,7 @@ def build(
             "says": plain(row.name) if row is not None and row.name else "",
             "means": plain(row.hint) if row is not None else "",
             "role": role,
-            "color": (row.color if row is not None else None) or "#f2f2f7",
+            "color": (recolor(base_color, active_theme) if active_theme is not None else base_color),
             "row": index,
         }
         if role != "output":
@@ -396,10 +401,10 @@ def build(
     symbols = [describe(key, "constant" if key in fixed else "variable" if key == target else "parameter") for key in inputs]
     output = describe(out, "output") if out else {
         "key": "", "name": "result", "shown": "result", "says": "", "means": "what the expression gives",
-        "role": "output", "color": "#f2f2f7", "row": None, "unit": "",
+        "role": "output", "color": active_theme.fg if active_theme is not None else "#f2f2f7", "row": None, "unit": "",
     }
     names = {entry["key"]: entry["name"] for entry in symbols}
-    return {
+    result = {
         "eqlens_bench": 1,
         "tex": text,
         "name": " ".join((name or "").split()),
@@ -418,6 +423,9 @@ def build(
         "shared": [item for item in shared if item and item.strip()],
         "notes": [note.strip() for note in notes if note and note.strip()],
     }
+    if active_theme is not None:
+        result["theme"] = active_theme.name
+    return result
 
 
 def _best_range(node: tuple, values: dict[str, float], key: str) -> tuple[float, float]:
@@ -458,6 +466,7 @@ def load(data: dict) -> dict:
             name=data.get("name", ""),
             about=data.get("about", ""),
             notes=data.get("notes") or (),
+            theme=data.get("theme"),
         )
         # A spec read from the formula still is, though it comes back as an expression.
         if built["checked"].startswith("agrees") and str(data.get("checked", "")).startswith(("read from", "agrees")):

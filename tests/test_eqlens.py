@@ -1369,5 +1369,40 @@ class CliTests(unittest.TestCase):
         self.assertIn(b"\a", data)
 
 
+class ThemeTests(unittest.TestCase):
+    def test_list_and_lookup_themes(self):
+        from eqlens.themes import get_theme, list_themes
+
+        names = [t["name"] for t in list_themes()]
+        for expected in ("dark", "grok", "light", "paper", "nord", "tokyo", "solarized-dark", "solarized-light", "rose-pine", "mono-dark", "mono-light"):
+            self.assertIn(expected, names)
+        self.assertEqual(get_theme("grok").bg, "#000000")
+        self.assertEqual(get_theme("light").mode, "light")
+        self.assertEqual(get_theme(None).name, "dark")
+        with self.assertRaises(FormulaError):
+            get_theme("not-a-theme")
+
+    def test_render_svg_and_html_with_themes(self):
+        from eqlens.render import render_html, render_svg
+
+        light_svg = render_svg(r"e^{i\pi}+1=0", legend=True, theme="light")
+        self.assertIn("#f8f9fa", light_svg)
+        self.assertIn("#11181c", light_svg)
+        self.assertNotIn("#3fb950", light_svg)  # dark-mode green pi recolored for light mode
+
+        grok_html = render_html(r"E=mc^2", legend=True, define=["E=energy"], theme="grok")
+        self.assertIn("--eq-bg:#060606", grok_html)
+        self.assertIn("--eq-fg:#ececee", grok_html)
+
+    def test_bench_page_respects_theme(self):
+        from eqlens.bench import build, data
+
+        spec = build(r"E_k=\frac{1}{2}mv^2", sets=["m=2:1:5", "v=3:0:5"], theme="paper")
+        self.assertEqual(spec["theme"], "paper")
+        page = data(spec, "page").decode("utf-8")
+        self.assertIn("--bg:#f9f8f7", page)
+        self.assertIn("--card:#ffffff", page)
+
+
 if __name__ == "__main__":
     unittest.main()

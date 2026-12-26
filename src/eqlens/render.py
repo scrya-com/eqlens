@@ -24,12 +24,14 @@ from eqlens.engine import FONTS, FormulaError, Group, Run, Scene, box, has_ink, 
 from eqlens.legend import Block, Symbol, occurrences, plan
 from eqlens.shader import to_glsl
 from eqlens.speech import read, say
+from eqlens.themes import css_vars, get_theme, recolor
 
 __all__ = ["FormulaError", "normalize_tex", "render", "render_glsl", "render_html", "render_png", "render_svg"]
 
 _COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _MAX_TEX = 8000
 _CARD = "#12141a"
+_DEFAULT_COLOR = "#f2f2f7"
 # Sizes in points.
 _FORMULA, _TIER, _GLYPH, _NAME, _FINE = 22.0, 15.0, 16.0, 12.0, 9.5
 _PAD, _CARD_PAD = 12.0, 24.0
@@ -82,7 +84,7 @@ def render(
     fmt: str = "svg",
     *,
     dpi: int = 220,
-    color: str = "#f2f2f7",
+    color: str = _DEFAULT_COLOR,
     bg: str | None = None,
     legend: bool = False,
     notes: Sequence[str] = (),
@@ -101,6 +103,7 @@ def render(
     solve: str | None = None,
     link: Sequence[str] = (),
     op: Sequence[str] = (),
+    theme: str | None = None,
     _disclose: str | None = None,
 ) -> bytes:
     """Draw ``tex`` as ``svg``, ``png``, ``html``, or ``glsl`` bytes.
@@ -150,11 +153,16 @@ def render(
         raise FormulaError("dpi must be an integer from 72 to 600")
     if font not in FONTS:
         raise FormulaError("font must be one of " + ", ".join(FONTS))
+    active_theme = get_theme(theme) if theme is not None else None
+    if active_theme is not None and color == _DEFAULT_COLOR:
+        color = active_theme.fg
     color = _check_color(color, "color")
     if bg in (None, "", "transparent"):
         bg = None
     else:
         bg = _check_color(bg, "bg")
+    dim_color = active_theme.dim if active_theme is not None else None
+    mark_color = active_theme.mark if active_theme is not None else None
     text = normalize_tex(tex)
     notes = [note.strip() for note in notes if note and note.strip()]
     # A constant is a define the library writes; one of the caller's own for the same symbol is read later and wins.
@@ -167,7 +175,7 @@ def render(
 
     if fmt == "html":
         options = dict(dpi=dpi, color=color, bg=bg, legend=legend, notes=notes, define=define, font=font)
-        options.update(brief=brief, tips=tips, credit=credit, shared=shared)
+        options.update(brief=brief, tips=tips, credit=credit, shared=shared, theme=theme)
         opens = known is not False
         wide = render(text, "svg", tier=tier, known=opens, _disclose="open", **options).decode("utf-8")
         if _tiers(wide):
@@ -184,20 +192,26 @@ def render(
                 text[1:-1], legend=legend or brief, define=define, tier=tier if wide else (), brief=brief,
                 known=opens and bool(wide), shared=shared,
             )
+            if active_theme is not None:
+                for row in rows:
+                    row.color = recolor(row.color, active_theme)
             pops = embed(cards(
                 text[1:-1].strip(), rows, define=own, tier=tier, constant=constant, shared=shared,
                 sets=sets, expr=expr, solve=solve, plot=pop != "words", link=link, op=op,
             ))
-        return _html(text[1:-1].strip(), shut, wide, pops).encode("utf-8")
+        return _html(text[1:-1].strip(), shut, wide, pops, theme_style=css_vars(active_theme) if active_theme is not None else "").encode("utf-8")
 
     formula = layout(text, _FORMULA, font)
     top, rows = plan(text[1:-1], legend=legend or brief, define=define, tier=tier, brief=brief, known=bool(known), shared=shared)
+    if active_theme is not None:
+        for row in rows:
+            row.color = recolor(row.color, active_theme)
     card = bool(rows or notes)
     if card:
-        bg = bg or _CARD
+        bg = bg or (active_theme.card if active_theme is not None else _CARD)
     scene = _scene(formula, top, rows, notes, font, card, _disclose)
     if fmt == "png":
-        return to_png(scene, dpi=dpi, fg=color, bg=bg)
+        return to_png(scene, dpi=dpi, fg=color, bg=bg, dim=dim_color, mark=mark_color)
     if fmt == "glsl":
         return to_glsl(scene, label=text[1:-1].strip(), fg=color, bg=bg, words=say(text[1:-1])).encode("utf-8")
     mark = None
@@ -205,10 +219,10 @@ def render(
         # Room under the last line, then the mark in the corner.
         scene.height += 14.0
         mark = (scene.width - SIZE - 8.0, scene.height - SIZE - 8.0, SIZE, URL, LOGO_PNG_BASE64)
-    seed = json.dumps([text, legend, brief, notes, define, shared, tier, color, bg, font, tips, credit, bool(known), _disclose])
+    seed = json.dumps([text, legend, brief, notes, define, shared, tier, color, bg, font, tips, credit, bool(known), _disclose, theme])
     uid = "eq" + hashlib.sha1(seed.encode("utf-8")).hexdigest()[:8]
     words = say(text[1:-1])
-    return to_svg(scene, uid=uid, label=text[1:-1].strip(), fg=color, bg=bg, tips=tips, credit=mark, desc=words).encode("utf-8")
+    return to_svg(scene, uid=uid, label=text[1:-1].strip(), fg=color, bg=bg, dim=dim_color, mark=mark_color, tips=tips, credit=mark, desc=words).encode("utf-8")
 
 
 def _icon(name: str, body: str) -> str:
@@ -324,7 +338,7 @@ def _button(kind: str, words: str, icons: str, extra: str = "") -> str:
     )
 
 
-def _html(tex: str, shut: str, wide: str, pops: str = "") -> str:
+def _html(tex: str, shut: str, wide: str, pops: str = "", theme_style: str = "") -> str:
     """The fragment: a bar of glyph buttons, the drawing, the drawing with its tiers open, its reading, and the cards that pop over it."""
     from eqlens.pop import SCRIPT, STYLE
 
@@ -348,8 +362,9 @@ def _html(tex: str, shut: str, wide: str, pops: str = "") -> str:
             + _button("shut", "Close", "close", f' popovertarget="{pid}" popovertargetaction="hide"')
             + "</div></div>"
         )
+    style_attr = f' style="{html.escape(theme_style, quote=True)}"' if theme_style else ""
     return (
-        f'<figure class="eqlens" data-tex="{html.escape(tex, quote=True)}">'
+        f'<figure class="eqlens" data-tex="{html.escape(tex, quote=True)}"{style_attr}>'
         f'<div class="eqlens-bar">{hint}{reader}{expand}{_button("copy", "Copy TeX", "copy done")}</div>'
         f'<div class="eqlens-closed">{shut.strip()}</div>{opened}{said}{pops}</figure>'
         f"<style>{_STYLE}</style><style>{_STYLE_OPEN}{STYLE}</style><script>{_SCRIPT}</script>"
